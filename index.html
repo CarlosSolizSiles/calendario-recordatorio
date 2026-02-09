@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Calendario de vencimientos</title>
+
+    <style>
+      body {
+        background: #0f172a;
+        color: #e5e7eb;
+        font-family: system-ui;
+        padding: 20px;
+      }
+
+      h1 {
+        margin-bottom: 10px;
+      }
+
+      .controls {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+
+      button {
+        cursor: pointer;
+        background: #2563eb;
+        border: none;
+        color: white;
+        padding: 6px 10px;
+        border-radius: 6px;
+      }
+
+      form {
+        background: #020617;
+        padding: 10px;
+        border-radius: 8px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-bottom: 15px;
+      }
+
+      input,
+      textarea {
+        background: #020617;
+        color: #e5e7eb;
+        border: 1px solid #334155;
+        border-radius: 6px;
+        padding: 6px;
+      }
+
+      textarea {
+        grid-column: span 3;
+      }
+
+      .calendar {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 6px;
+      }
+
+      .day {
+        background: #020617;
+        border: 1px solid #1e293b;
+        border-radius: 6px;
+        min-height: 110px;
+        padding: 6px;
+      }
+
+      .day-number {
+        font-size: 12px;
+        opacity: 0.6;
+      }
+
+      .record {
+        font-size: 11px;
+        padding: 4px;
+        border-radius: 4px;
+        margin-top: 4px;
+      }
+
+      .normal {
+        background: #1e293b;
+      }
+      .warning {
+        background: #ca8a04;
+        color: #020617;
+      }
+      .expired {
+        background: #dc2626;
+      }
+
+      .actions {
+        display: flex;
+        gap: 4px;
+        margin-top: 3px;
+      }
+
+      .actions button {
+        font-size: 10px;
+        padding: 2px 4px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1>📅 Calendario de vencimientos</h1>
+
+    <div class="controls">
+      <button id="prev">◀</button>
+      <strong id="label"></strong>
+      <button id="next">▶</button>
+    </div>
+
+    <form id="form">
+      <input id="inputId" placeholder="ID" required />
+      <input id="nombre" placeholder="Nombre" required />
+      <input id="apellido" placeholder="Apellido" required />
+      <input id="categoria" placeholder="Categoría" />
+      <input id="fecha" type="date" required />
+      <textarea id="nota" placeholder="Nota"></textarea>
+      <button type="submit">Guardar</button>
+    </form>
+
+    <div class="calendar" id="calendar"></div>
+
+    <script>
+      const calendar = document.getElementById("calendar");
+      const label = document.getElementById("label");
+
+      const form = document.getElementById("form");
+      const inputId = document.getElementById("inputId");
+      const nombre = document.getElementById("nombre");
+      const apellido = document.getElementById("apellido");
+      const categoria = document.getElementById("categoria");
+      const fecha = document.getElementById("fecha");
+      const nota = document.getElementById("nota");
+
+      let records = [];
+      let editing = null;
+
+      let currentDate = new Date();
+      const WARNING_DAYS = 5;
+
+      function status(date) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const diff = (date - today) / 86400000;
+        if (diff < 0) return "expired";
+        if (diff <= WARNING_DAYS) return "warning";
+        return "normal";
+      }
+
+      function render() {
+        calendar.innerHTML = "";
+
+        const y = currentDate.getFullYear();
+        const m = currentDate.getMonth();
+        label.textContent = currentDate.toLocaleDateString("es", {
+          month: "long",
+          year: "numeric",
+        });
+
+        const first = new Date(y, m, 1);
+        const last = new Date(y, m + 1, 0);
+
+        for (let i = 0; i < first.getDay(); i++)
+          calendar.appendChild(document.createElement("div"));
+
+        for (let d = 1; d <= last.getDate(); d++) {
+          const cell = document.createElement("div");
+          cell.className = "day";
+          const dateStr = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+
+          cell.innerHTML = `<div class="day-number">${d}</div>`;
+
+          records
+            .filter((r) => r.fecha === dateStr)
+            .forEach((r) => {
+              const div = document.createElement("div");
+              div.className = `record ${status(new Date(r.fecha))}`;
+              div.innerHTML = `
+        ${r.nombre} ${r.apellido}
+        <div class="actions">
+          <button onclick="edit('${r.id}')">✏</button>
+          <button onclick="removeRec('${r.id}')">🗑</button>
+        </div>`;
+              cell.appendChild(div);
+            });
+
+          calendar.appendChild(cell);
+        }
+      }
+
+      window.edit = (id) => {
+        const r = records.find((x) => x.id === id);
+        editing = id;
+        inputId.value = r.id;
+        inputId.disabled = true;
+        nombre.value = r.nombre;
+        apellido.value = r.apellido;
+        categoria.value = r.categoria;
+        fecha.value = r.fecha;
+        nota.value = r.nota;
+      };
+
+      window.removeRec = (id) => {
+        records = records.filter((r) => r.id !== id);
+        render();
+      };
+
+      form.onsubmit = (e) => {
+        e.preventDefault();
+
+        const data = {
+          id: inputId.value,
+          nombre: nombre.value,
+          apellido: apellido.value,
+          categoria: categoria.value,
+          fecha: fecha.value,
+          nota: nota.value,
+        };
+
+        if (editing) {
+          records = records.map((r) => (r.id === editing ? data : r));
+          editing = null;
+          inputId.disabled = false;
+        } else {
+          records.push(data);
+        }
+
+        form.reset();
+        render();
+      };
+
+      document.getElementById("prev").onclick = () => {
+        currentDate.setMonth(currentDate.getMonth() - 1);
+        render();
+      };
+
+      document.getElementById("next").onclick = () => {
+        currentDate.setMonth(currentDate.getMonth() + 1);
+        render();
+      };
+
+      render();
+    </script>
+  </body>
+</html>
